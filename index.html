@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quiz Pokémon</title>
+<style>
+:root{--bg:#1b1f3b;--panel:#f6f4ff;--ink:#1b1f3b;--muted:#6a6f94;--easy:#2fb36d;--mid:#f2a516;--hard:#e0483f;--lv:#2fb36d}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:#fff;font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;display:flex;justify-content:center;padding:24px 16px 48px}
+main{width:100%;max-width:640px}
+h1{font-size:clamp(30px,6vw,46px);margin:8px 0 6px;letter-spacing:-.02em;line-height:1.05}
+.lead{color:#b9bde0;margin:0 0 24px;font-size:17px}
+.levels{display:grid;gap:12px}
+.lvl{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;font:inherit;color:var(--ink);background:var(--panel);border:0;border-left:12px solid var(--c);border-radius:14px;padding:16px 18px;cursor:pointer}
+.lvl:hover{transform:translateX(4px)}
+.lvl:focus-visible,.opt:focus-visible,.btn:focus-visible{outline:4px solid #ffd84d;outline-offset:3px}
+.lvl strong{font-size:20px;display:block}
+.lvl span{color:var(--muted);font-size:14px}
+.lvl em{font-style:normal;font-weight:800;color:var(--c)}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-weight:700}
+.badge{background:var(--lv);color:#fff;border-radius:999px;padding:4px 14px;font-size:14px}
+.prog{height:8px;background:#363b66;border-radius:6px;overflow:hidden;margin-bottom:20px}
+.prog div{height:100%;width:0;background:var(--lv);transition:width .3s}
+.q{background:var(--panel);color:var(--ink);border-radius:18px;padding:22px}
+.cat{color:var(--muted);font-weight:700;font-size:14px;margin:0 0 6px}
+.q h2{margin:0 0 18px;font-size:clamp(20px,4vw,26px);line-height:1.25}
+.opts{display:grid;gap:10px}
+.opt{font:inherit;font-weight:700;text-align:left;color:var(--ink);background:#fff;border:3px solid #d9d6f0;border-radius:12px;padding:13px 16px;cursor:pointer}
+.opt:hover:not(:disabled){border-color:var(--ink)}
+.opt:disabled{cursor:default}
+.opt.right{border-color:var(--easy);background:#e3f7ec}
+.opt.wrong{border-color:var(--hard);background:#fde8e6}
+.fb{margin-top:16px;font-size:16px;line-height:1.4}
+.fb b.ok{color:var(--easy)}.fb b.no{color:var(--hard)}
+.btn{margin-top:16px;font:inherit;font-weight:800;font-size:17px;color:#fff;background:var(--ink);border:0;border-radius:12px;padding:12px 24px;cursor:pointer}
+.btn.alt{background:transparent;color:var(--ink);border:3px solid var(--ink);margin-left:8px}
+.res{text-align:center;background:var(--panel);color:var(--ink);border-radius:18px;padding:30px 22px}
+.res .big{font-size:64px;font-weight:800;line-height:1}
+.res p{font-size:18px;margin:10px 0}
+.hidden{display:none}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <section id="home">
+    <h1>Quiz Pokémon</h1>
+    <p class="lead">Escolha um nível e responda 8 perguntas sobre tipos, evoluções, regiões, lendários e curiosidades.</p>
+    <div class="levels">
+      <button class="lvl" style="--c:var(--easy)" data-l="easy"><div><strong>Fácil</strong><span>Para quem conhece o básico</span></div><em id="b-easy"></em></button>
+      <button class="lvl" style="--c:var(--mid)" data-l="mid"><div><strong>Médio</strong><span>Para treinadores experientes</span></div><em id="b-mid"></em></button>
+      <button class="lvl" style="--c:var(--hard)" data-l="hard"><div><strong>Difícil</strong><span>Só para mestres Pokémon</span></div><em id="b-hard"></em></button>
+    </div>
+  </section>
+
+  <section id="game" class="hidden">
+    <div class="top"><span class="badge" id="lvname"></span><span id="count"></span></div>
+    <div class="prog"><div id="bar"></div></div>
+    <div class="q">
+      <p class="cat" id="cat"></p>
+      <h2 id="question"></h2>
+      <div class="opts" id="opts"></div>
+      <div class="fb hidden" id="fb"></div>
+      <button class="btn hidden" id="next">Próxima</button>
+    </div>
+  </section>
+
+  <section id="end" class="hidden">
+    <div class="res">
+      <div class="big" id="final"></div>
+      <p id="verdict"></p>
+      <button class="btn" id="again">Jogar este nível de novo</button><button class="btn alt" id="menu">Trocar de nível</button>
+    </div>
+  </section>
+</main>
+
+<script>
+// Formato: c = assunto, q = pergunta, o = opções (a primeira é a correta), e = explicação
+const DATA = {
+easy:{name:'Fácil',color:'--easy',qs:[
+{c:'Tipos',q:'Qual é o tipo do Pikachu?',o:['Elétrico','Fogo','Água','Normal'],e:'Pikachu é um Pokémon puro do tipo Elétrico.'},
+{c:'Iniciais',q:'Qual Pokémon inicial de Kanto é do tipo Fogo?',o:['Charmander','Squirtle','Bulbasaur','Pikachu'],e:'Charmander é o inicial de Fogo de Kanto.'},
+{c:'Iniciais',q:'Qual Pokémon inicial de Kanto é do tipo Água?',o:['Squirtle','Charmander','Bulbasaur','Eevee'],e:'Squirtle é a tartaruguinha de Água.'},
+{c:'Evoluções',q:'Em qual Pokémon o Magikarp evolui?',o:['Gyarados','Dragonite','Lapras','Blastoise'],e:'Magikarp evolui em Gyarados no nível 20.'},
+{c:'Pokédex',q:'Qual Pokémon ocupa o número 001 da Pokédex?',o:['Bulbasaur','Pikachu','Charmander','Mew'],e:'Bulbasaur é o número 001 da Pokédex nacional.'},
+{c:'Curiosidades',q:'Qual objeto é usado para capturar Pokémon selvagens?',o:['Pokébola','Mochila','Pokégear','Superpoção'],e:'A Pokébola é o item básico de captura.'},
+{c:'Curiosidades',q:'Qual Pokémon gigante é famoso por dormir e bloquear caminhos em Kanto?',o:['Snorlax','Onix','Machamp','Golem'],e:'Snorlax dorme no meio do caminho e precisa ser acordado.'},
+{c:'Tipos',q:'Qual tipo é super efetivo contra Água, entre as opções?',o:['Planta','Fogo','Normal','Voador'],e:'Planta (e Elétrico) causam dano dobrado em tipo Água.'}
+]},
+mid:{name:'Médio',color:'--mid',qs:[
+{c:'Iniciais',q:'Qual é o inicial de tipo Planta de Johto?',o:['Chikorita','Treecko','Turtwig','Bulbasaur'],e:'Chikorita é o inicial de Planta da segunda geração.'},
+{c:'Tipos',q:'Qual tipo é imune a golpes do tipo Elétrico?',o:['Terra','Voador','Água','Planta'],e:'Golpes Elétricos não afetam Pokémon do tipo Terra.'},
+{c:'Evoluções',q:'Quantas evoluções diretas o Eevee tem (até Sylveon)?',o:['8','5','3','10'],e:'Vaporeon, Jolteon, Flareon, Espeon, Umbreon, Leafeon, Glaceon e Sylveon: 8.'},
+{c:'Regiões',q:'Qual região é a cenário da terceira geração (Ruby e Sapphire)?',o:['Hoenn','Sinnoh','Johto','Unova'],e:'Hoenn é a região da terceira geração.'},
+{c:'Tipos',q:'Qual destes tipos foi introduzido na segunda geração?',o:['Aço','Dragão','Gelo','Fada'],e:'Aço e Sombrio chegaram na geração 2. Fada só veio na 6.'},
+{c:'Lendários',q:'Qual destes NÃO é uma das três aves lendárias de Kanto?',o:['Lugia','Articuno','Zapdos','Moltres'],e:'Lugia é de Johto. As aves de Kanto são Articuno, Zapdos e Moltres.'},
+{c:'Evoluções',q:'Qual item evolui Pikachu em Raichu?',o:['Pedra do Trovão','Pedra do Fogo','Pedra da Água','Pedra da Lua'],e:'A Pedra do Trovão evolui Pikachu.'},
+{c:'Habilidades',q:'Qual habilidade deixa o Pokémon imune a golpes do tipo Terra?',o:['Levitar','Pressão','Intimidar','Sincronizar'],e:'Levitar (Levitate) concede imunidade a golpes de Terra.'}
+]},
+hard:{name:'Difícil',color:'--hard',qs:[
+{c:'Pokédex',q:'Quantos Pokémon existiam na primeira geração?',o:['151','100','251','150'],e:'Foram 151, de Bulbasaur a Mew.'},
+{c:'Pokédex',q:'Qual Pokémon é o número 151 da Pokédex?',o:['Mew','Mewtwo','Celebi','Jirachi'],e:'Mew é o 151, o Pokémon misterioso da primeira geração.'},
+{c:'Tipos',q:'Qual tipo é imune a golpes do tipo Fantasma?',o:['Normal','Psíquico','Sombrio','Lutador'],e:'Golpes Fantasma não afetam o tipo Normal.'},
+{c:'Tipos',q:'Qual é o tipo duplo do Gyarados?',o:['Água e Voador','Água e Dragão','Água e Sombrio','Dragão e Voador'],e:'Gyarados é Água/Voador. Só a Mega evolução vira Água/Sombrio.'},
+{c:'Lendários',q:'Qual Pokémon lendário de Sinnoh controla o tempo?',o:['Dialga','Palkia','Giratina','Arceus'],e:'Dialga domina o tempo. Palkia domina o espaço.'},
+{c:'Evoluções',q:'Onix evolui em Steelix por troca, segurando qual item?',o:['Metal Coat','Pedra da Lua','Cinto Preto','Pedra Solar'],e:'É preciso trocar o Onix segurando o item Metal Coat.'},
+{c:'Iniciais',q:'Qual é o inicial de tipo Fogo de Sinnoh?',o:['Chimchar','Torchic','Cyndaquil','Tepig'],e:'Chimchar é o macaquinho de fogo de Sinnoh.'},
+{c:'Tipos',q:'Quantos tipos existem no jogo atualmente?',o:['18','15','17','20'],e:'São 18 tipos, contando Aço, Sombrio e Fada.'}
+]}
+};
+
+const $ = id => document.getElementById(id);
+const home=$('home'),game=$('game'),end=$('end');
+let level,qs,idx,hits,answered;
+const best = JSON.parse(localStorage.getItem('pokequiz-best')||'{}');
+
+function showBest(){ for(const l in DATA){ $('b-'+l).textContent = best[l]!=null ? 'Recorde '+best[l]+'/8' : ''; } }
+function shuffle(a){ a=[...a]; for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; }
+function show(s){ [home,game,end].forEach(x=>x.classList.add('hidden')); s.classList.remove('hidden'); }
+
+function start(l){
+  level=l; qs=shuffle(DATA[l].qs); idx=0; hits=0;
+  document.documentElement.style.setProperty('--lv', 'var('+DATA[l].color+')');
+  $('lvname').textContent = DATA[l].name;
+  show(game); ask();
+}
+
+function ask(){
+  answered=false;
+  const q=qs[idx];
+  $('count').textContent = (idx+1)+' de '+qs.length;
+  $('bar').style.width = (idx/qs.length*100)+'%';
+  $('cat').textContent = q.c;
+  $('question').textContent = q.q;
+  $('fb').classList.add('hidden'); $('next').classList.add('hidden');
+  const box=$('opts'); box.innerHTML='';
+  shuffle(q.o.map((t,i)=>({t,ok:i===0}))).forEach(o=>{
+    const b=document.createElement('button');
+    b.className='opt'; b.textContent=o.t; b.dataset.ok=o.ok;
+    b.onclick=()=>pick(b);
+    box.appendChild(b);
+  });
+}
+
+function pick(b){
+  if(answered) return; answered=true;
+  const ok = b.dataset.ok==='true';
+  if(ok) hits++;
+  document.querySelectorAll('.opt').forEach(o=>{
+    o.disabled=true;
+    if(o.dataset.ok==='true') o.classList.add('right');
+  });
+  if(!ok) b.classList.add('wrong');
+  const fb=$('fb');
+  fb.innerHTML = (ok?'<b class="ok">Acertou!</b> ':'<b class="no">Errou.</b> ') + qs[idx].e;
+  fb.classList.remove('hidden');
+  const n=$('next'); n.textContent = idx===qs.length-1 ? 'Ver resultado' : 'Próxima';
+  n.classList.remove('hidden'); n.focus();
+}
+
+function finish(){
+  $('bar').style.width='100%';
+  if(best[level]==null || hits>best[level]){ best[level]=hits; try{localStorage.setItem('pokequiz-best',JSON.stringify(best));}catch(e){} }
+  $('final').textContent = hits+'/'+qs.length;
+  $('verdict').textContent = hits===qs.length ? 'Perfeito! Você é um mestre Pokémon.' :
+    hits>=6 ? 'Muito bem! Você conhece bastante.' :
+    hits>=4 ? 'Bom resultado. Dá para melhorar.' : 'Continue treinando e tente de novo.';
+  show(end);
+}
+
+$('next').onclick = ()=>{ idx++; idx<qs.length ? ask() : finish(); };
+$('again').onclick = ()=>start(level);
+$('menu').onclick = ()=>{ showBest(); show(home); };
+document.querySelectorAll('.lvl').forEach(b=>b.onclick=()=>start(b.dataset.l));
+showBest();
+</script>
+</body>
+</html>
